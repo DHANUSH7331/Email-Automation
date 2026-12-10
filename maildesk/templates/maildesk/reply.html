@@ -1,0 +1,40 @@
+{% load static %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Draft a reply · Inboxmate</title><link rel="stylesheet" href="{% static 'maildesk/style.css' %}?v=20261205-8"></head><body><div class="reply-shell"><header class="reply-header"><div><a href="{% url 'dashboard' %}" class="back-link">← Inbox</a><div class="eyebrow">REPLY WORKSPACE</div><h1>Review your reply <span>✦</span></h1><p>The original email and your draft stay side by side.</p></div><div class="live-state"><i></i> Draft workspace</div></header>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}{% if draft_record %}<div class="flash {% if draft_record.status == 'saved_to_gmail' %}success{% else %}error{% endif %}">{% if draft_record.status == 'saved_to_gmail' %}Saved to Gmail Drafts. Review it there before sending.{% else %}Reply generated and saved here, but not to Gmail Drafts. {{ error }}{% endif %}</div>{% endif %}
+<div class="side-by-side"><section class="panel source-email"><div class="split-label"><span class="source-icon">✉</span><div><b>Original email</b><small>From your inbox</small></div></div><div class="mail-meta"><small>FROM</small><b>{{ email.sender|default:'Unknown sender' }}</b>{% if email.received_at %}<small>RECEIVED</small><b>{{ email.received_at|date:'M j, Y · g:i A' }}</b>{% endif %}<small>SUBJECT</small><b>{{ email.subject|default:'(no subject)' }}</b></div><div class="source-body">{% if email.html_body %}<div class="email-html">{{ email.html_body|safe }}</div><small class="email-safety-note">Email formatting is shown safely; remote images and active content are blocked.</small>{% else %}{{ email.body|default:email.snippet|default:'The message preview is shown. Its full content will be fetched only when you generate a reply.'|linebreaksbr }}{% endif %}</div></section>
+<section class="panel compose-email"><div class="split-label"><span class="compose-icon">✎</span><div><b>Reply draft</b><small>To: {{ email.sender }}</small></div><span class="draft-state">{% if generated %}Review before sending{% else %}Not sent{% endif %}</span></div><form method="post" class="reply-form" id="reply-form" data-auto-generate="{{ auto_generate|yesno:'true,false' }}">{% csrf_token %}<label for="instruction">What should the reply say?</label><textarea id="instruction" name="instruction" rows="2" placeholder="e.g. Thank them and ask to reschedule for Friday">{{ instruction }}</textarea><button class="primary draft-button" type="submit"><span class="button-label">✦ &nbsp; Fetch email, analyze & save draft</span><span class="button-loading">Working…</span></button><div class="progress-steps" id="progress-steps"><div><i>1</i><span>Fetching this email</span></div><div><i>2</i><span>Writing your reply</span></div><div><i>3</i><span>Saving to Gmail Drafts</span></div></div></form>{% if generated %}<div class="draft-content"><div class="draft-subject"><small>SUBJECT</small><b>{% if email.subject|lower|slice:':3' == 're:' %}{{ email.subject }}{% else %}Re: {{ email.subject }}{% endif %}</b></div><div class="draft-body">{{ generated|linebreaksbr }}</div></div>{% else %}<div class="draft-placeholder">Your draft will appear here beside the original email. The full message is fetched only when you generate a reply.</div>{% endif %}</section></div>
+{% if previous_drafts %}<section class="panel previous-drafts"><h2>Earlier drafts for this email</h2>{% for old in previous_drafts %}<div class="previous-row"><span>{% if old.status == 'saved_to_gmail' %}Saved in Gmail{% else %}Saved locally{% endif %}</span><small>{{ old.created_at|date:'M j, g:i A' }}</small><p>{{ old.body|truncatechars:200 }}</p></div>{% endfor %}</section>{% endif %}</div><script>
+function wireReplyForm(){
+ const replyForm=document.getElementById("reply-form");
+ if(!replyForm||replyForm.dataset.bound)return;
+ replyForm.dataset.bound="true";
+ replyForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  replyForm.classList.add("is-working");
+  const submit=replyForm.querySelector(".draft-button");
+  submit.disabled=true;
+  try{
+   const response=await fetch(replyForm.action||window.location.href,{method:"POST",body:new FormData(replyForm),headers:{"X-Requested-With":"XMLHttpRequest"}});
+   const html=await response.text();
+   const parsed=new DOMParser().parseFromString(html,"text/html");
+   const updated=parsed.querySelector(".reply-shell");
+   if(!updated)throw new Error("Draft workspace response was missing.");
+   document.querySelector(".reply-shell").replaceWith(updated);
+   document.title=parsed.title;
+   wireReplyForm();
+  }catch(error){
+   replyForm.classList.remove("is-working");
+   submit.disabled=false;
+   let note=document.getElementById("draft-network-error");
+   if(!note){note=document.createElement("div");note.id="draft-network-error";note.className="flash error";replyForm.before(note);}
+   note.textContent="Connection interrupted. Your page is ready; try generating the draft again.";
+  }
+ });
+ if(replyForm.dataset.autoGenerate==="true"){
+  const current=new URL(window.location.href);
+  current.searchParams.delete("auto");
+  window.history.replaceState({},"",current);
+  replyForm.requestSubmit();
+ }
+}
+wireReplyForm();
+</script><script src="{% static 'maildesk/vendor/sakura-rain/sakura-rain.global.js' %}?v=0.1.0" defer></script><script src="{% static 'maildesk/sakura-rain-init.js' %}?v=1" defer></script></body></html>

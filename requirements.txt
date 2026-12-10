@@ -1,0 +1,4 @@
+Django>=5.2,<7.0
+composio>=0.35,<1.0
+requests>=2.32,<3.0
+python-dotenv>=1.0,<2.0
